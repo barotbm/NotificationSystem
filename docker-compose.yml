@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  # Redis for idempotency and rate limiting
+  redis:
+    image: redis:7-alpine
+    container_name: notification-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # PostgreSQL for notification storage
+  postgres:
+    image: postgres:16-alpine
+    container_name: notification-db
+    environment:
+      POSTGRES_DB: notifications
+      POSTGRES_USER: notificationuser
+      POSTGRES_PASSWORD: Dev_Password_123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notificationuser"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # Azure Service Bus Emulator (requires Windows with WSL2)
+  # For development, consider using actual Azure Service Bus free tier
+  # or RabbitMQ as alternative
+
+  # Optional: RabbitMQ (alternative to Azure Service Bus)
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: notification-queue
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: Dev_Password_123
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  redis-data:
+  postgres-data:
+  rabbitmq-data:
